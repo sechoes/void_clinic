@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VOID CLINIC - 虚空诊疗所 [COMPLETE]</title>
+    <!-- 引入 React 和 Babel -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 字体 -->
+    <link href="https://fonts.googleapis.com/css2?family=VT323&family=Noto+Sans+SC:wght@400;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+          --neon-pink: #ff00ff;
+          --neon-cyan: #00ffff;
+          --neon-purple: #bd00ff;
+          --neon-green: #39ff14;
+          --deep-void: #383838; 
+          --text-gray: #d0d0d0;
+        }
+    
+        body {
+          background-color: var(--deep-void);
+          color: var(--text-gray);
+          font-family: 'VT323', 'Noto Sans SC', monospace;
+          overflow-x: hidden;
+          transition: background-color 0.5s;
+        }
+    
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #222; }
+        ::-webkit-scrollbar-thumb { background: #555; border: 1px solid var(--neon-pink); }
+    
+        .scanlines {
+          position: fixed;
+          top: 0; left: 0; width: 100vw; height: 100vh;
+          background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,0) 50%, rgba(0,0,0,0.4) 50%, rgba(0,0,0,0.4));
+          background-size: 100% 4px;
+          z-index: 50;
+          pointer-events: none;
+          animation: scroll 10s linear infinite;
+        }
+        
+        .flicker-overlay {
+          position: fixed;
+          top: 0; left: 0; width: 100%; height: 100%;
+          background: rgba(18, 16, 16, 0.1);
+          opacity: 0;
+          z-index: 50;
+          pointer-events: none;
+          animation: flicker 0.15s infinite;
+        }
+
+        .capsule-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 45;
+            opacity: 0;
+            transition: opacity 0.5s;
+            mix-blend-mode: overlay;
+        }
+
+        .effect-red { background-color: rgba(255, 0, 0, 0.3); animation: shake 0.5s infinite; }
+        .effect-blue { background-color: rgba(0, 0, 255, 0.3); backdrop-filter: blur(4px); }
+        .effect-purple { background-color: rgba(200, 0, 255, 0.2); animation: hue-rotate 2s infinite linear; }
+
+        .merit-float {
+            position: absolute; color: var(--neon-cyan); font-weight: bold; font-size: 1.2rem;
+            pointer-events: none; animation: floatUp 0.8s ease-out forwards; z-index: 60;
+            text-shadow: 0 0 5px var(--neon-cyan);
+        }
+
+        .waveform-bar {
+            width: 4px; background-color: var(--neon-green); animation: wave 1s ease-in-out infinite;
+        }
+        
+        input[type=range] { -webkit-appearance: none; width: 100%; background: transparent; }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none; height: 20px; width: 10px; border-radius: 2px;
+            background: var(--neon-green); cursor: pointer; margin-top: -8px;
+            box-shadow: 0 0 10px var(--neon-green);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%; height: 4px; cursor: pointer; background: #555; border-radius: 2px;
+        }
+
+        /* 模块 Canvas 样式 */
+        .module-canvas {
+            width: 100%; height: 300px;
+            border: 1px solid #555;
+            cursor: crosshair;
+            display: block;
+        }
+        .aquarium-bg { background: linear-gradient(180deg, #020617 0%, #0f172a 100%); border-color: #334155; }
+        .fire-bg { background: #050505; border-color: var(--neon-cyan); box-shadow: 0 0 20px rgba(0, 255, 255, 0.1); }
+        .muse-bg { background: #222; border-color: var(--neon-pink); }
+        /* 盆栽背景 */
+        .bonsai-bg { background: #1a1a1a; border-color: var(--neon-green); }
+        /* 黑洞背景 */
+        .singularity-bg { background: #000; border-color: #fff; box-shadow: inset 0 0 50px #000; }
+
+        @keyframes floatUp { 0% { transform: translateY(0) scale(1); opacity: 1; } 100% { transform: translateY(-40px) scale(1.5); opacity: 0; } }
+        @keyframes scroll { 0% { background-position: 0 0; } 100% { background-position: 0 100%; } }
+        @keyframes flicker { 0% { opacity: 0.02; } 50% { opacity: 0.05; } 100% { opacity: 0.02; } }
+        @keyframes shake { 0% { transform: translate(1px, 1px) rotate(0deg); } 50% { transform: translate(-1px, 2px) rotate(-1deg); } 100% { transform: translate(1px, -2px) rotate(-1deg); } }
+        @keyframes hue-rotate { 0% { filter: hue-rotate(0deg); } 100% { filter: hue-rotate(360deg); } }
+        @keyframes wave { 0%, 100% { height: 20%; opacity: 0.3; } 50% { height: 100%; opacity: 1; } }
+    
+        .glitch-text { position: relative; }
+        .glitch-text::before, .glitch-text::after { content: attr(data-text); position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+        .glitch-text::before { left: 2px; text-shadow: -1px 0 var(--neon-pink); clip-path: inset(44% 0 61% 0); animation: glitch-anim-1 2s infinite linear alternate-reverse; }
+        .glitch-text::after { left: -2px; text-shadow: -1px 0 var(--neon-cyan); clip-path: inset(24% 0 21% 0); animation: glitch-anim-2 3s infinite linear alternate-reverse; }
+        @keyframes glitch-anim-1 { 0% { clip-path: inset(20% 0 80% 0); } 100% { clip-path: inset(30% 0 20% 0); } }
+        @keyframes glitch-anim-2 { 0% { clip-path: inset(10% 0 60% 0); } 100% { clip-path: inset(70% 0 30% 0); } }
+    
+        .destroy-anim { animation: destroy-pixel 1.5s forwards; }
+        @keyframes destroy-pixel {
+          0% { transform: scale(1); opacity: 1; filter: blur(0px); }
+          50% { transform: scale(1.1) skew(20deg); opacity: 0.5; filter: blur(4px) contrast(200%); color: var(--neon-pink); }
+          100% { transform: scale(0); opacity: 0; filter: blur(10px); }
+        }
+    
+        .border-goth {
+          border: 1px solid #555;
+          box-shadow: 0 0 10px rgba(0,0,0,0.3), inset 0 0 20px rgba(0,0,0,0.3);
+          background: rgba(0,0,0,0.2);
+        }
+        .pill-btn { position: relative; overflow: hidden; transition: all 0.3s; }
+        .pill-btn::after {
+            content: ''; position: absolute; top: 0; left: -100%; width: 100%; height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent); transition: 0.5s;
+        }
+        .pill-btn:hover::after { left: 100%; }
+        
+        .fire-btn:active {
+            box-shadow: 0 0 30px var(--neon-cyan);
+            background-color: rgba(0, 255, 255, 0.4);
+            transform: scale(0.95);
+        }
+
+        /* 新增：崩塌动画与结局画面 */
+        @keyframes collapse-world {
+            0% { transform: scale(1) skew(0deg); filter: hue-rotate(0deg); }
+            20% { transform: scale(1.02) skew(2deg); filter: invert(1) hue-rotate(90deg); }
+            40% { transform: scale(0.95) skew(-5deg) translate(10px, -10px); filter: blur(2px) contrast(200%); }
+            60% { transform: scale(1.1) skew(10deg); filter: blur(5px) invert(1); opacity: 1; }
+            90% { transform: scale(0.01) rotate(180deg); filter: blur(20px); opacity: 0; }
+            100% { transform: scale(0); opacity: 0; }
+        }
+        .collapsing {
+            animation: collapse-world 3.5s cubic-bezier(0.5, 0, 0.2, 1) forwards;
+            pointer-events: none;
+            overflow: hidden;
+        }
+        .dream-end-screen {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: #000; color: #333;
+            display: flex; align-items: center; justify-content: center;
+            font-family: 'Courier New', monospace; font-size: 12px;
+            z-index: 9999; opacity: 0;
+            animation: fade-in 2s 1s forwards;
+            text-align: center;
+        }
+        @keyframes fade-in { to { opacity: 1; } }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        // --- 图标组件 ---
+        const Ghost = ({ className, size }) => (<svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M9 10h.01"/><path d="M15 10h.01"/><path d="M12 2a8 8 0 0 0-8 8v12l3-3 2.5 2.5L12 19l2.5 2.5L17 19l3 3V10a8 8 0 0 0-8-8z"/></svg>);
+        const HeartCrack = ({ className, size }) => (<svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="m12 13-1-1 2-2-3-3"/></svg>);
+        const Zap = ({ className, size }) => (<svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>);
+        const X = ({ className, size }) => (<svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M18 6 6 18"/><path d="m6 6 18 18"/></svg>);
+        const Terminal = ({ className, size }) => (<svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>);
+        const Activity = ({ className, size }) => (<svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>);
+        const Eye = ({ className, size }) => (<svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>);
+        const EyeOff = ({ className, size }) => (<svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>);
+        const Pill = ({ className, size }) => (<svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><rect width="16" height="20" x="4" y="2" rx="8" ry="8"/><line x1="4" x2="20" y1="12" y2="12"/></svg>);
+        const Sparkles = ({ className, size }) => (<svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/><path d="M5 3v4"/><path d="M9 3v4"/><path d="M3 5h4"/><path d="M3 9h4"/></svg>);
+        const Radio = ({ className, size }) => (<svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg>);
+        const FishIcon = ({ className, size }) => (<svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M6.5 12c.94-3.46 4.96-6 8.5-6 3.54 0 6.5 3 6.5 3s-2.96 3-6.5 3c-3.54 0-7.56-2.54-8.5-6Z"/><path d="M6 12c-3.2 0-5.2 1.6-6 4 3-2.4 5.6-2.8 6-4Z"/></svg>);
+        const Flame = ({ className, size }) => (<svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>);
+        const Brush = ({ className, size }) => (<svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="m9.06 11.9 8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08"/><path d="M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-2.5 1.52-2.5 2.22 0 .41 1.25.41 2.5.41 1.67 0 3-1.35 3-3.02 0-1.32 2.5-1.51 2.5-2.2 0-.42-1.25-.42-2.5-.42Z"/></svg>);
+        const Leaf = ({ className, size }) => (<svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M2 22s12-6 12-16 6-4 6-4M2 22s4-10 18-4"/></svg>);
+        const Orbit = ({ className, size }) => (<svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>);
+        const DoorOpen = ({ className, size }) => (<svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M13 4h3a2 2 0 0 1 2 2v14"/><path d="M2 20h3"/><path d="M13 20h9"/><path d="M10 12v.01"/><path d="M13 4.562v16.157a1 1 0 0 1-1.242.97L5 20V5.562a2 2 0 0 1 1.515-1.94l4-1A2 2 0 0 1 13 4.561Z"/></svg>);
+
+        // --- 数据常量 ---
+        const PRESCRIPTIONS = [
+          "系统提示：你的心跳丢包率为 99%。", "在充满噪点的世界里，唯有痛觉是高清的。",
+          "给你的灵魂打上一层马赛克吧。", "正在尝试重连... 情感模块响应超时。",
+          "不要试图修复我，我是完美的错误。", "把眼泪储存在云端，然后一键格式化。",
+          "我们都是赛博废墟中长出的电子幽灵。", "注射剂：液态霓虹与 5mg 的虚无。",
+          "警告：内存不足，无法加载‘快乐’驱动。", "拥抱黑暗，因为光太刺眼了。",
+          "你的孤独感已压缩打包，无法发送。", "正在安装：虚假的笑容 v2.0。",
+          "错误 404：找不到名为‘未来’的文件。", "建议每日服用 300mg 的白日梦。",
+          "心碎是系统升级的必经过程。", "请勿在现实中寻找本页面。",
+          "灵魂碎片整理中... 进度 0%。", "检测到高浓度的忧郁，正在转化为像素。",
+          "在这个次元，甚至连影子都是彩色的。", "你的焦虑只是因为显卡渲染过热。",
+          "正在缓冲你的悲伤...", "系统崩溃是另一种形式的重启。",
+          "别担心，这里也是虚拟的。", "把心事写在 RAM 里，断电就会忘记。",
+          "我们是赛博海洋里的孤岛。", "爱是一种未定义的运行时错误。",
+          "你的防御机制防火墙已过期。", "正在下载：毫无意义的周一.exe",
+          "请检查你的存在感连接。", "所有的相遇都是算法的随机数。"
+        ];
+
+        const RADIO_SIGNALS = [
+            { range: [10, 15], text: "……这 里 很 冷……" },
+            { range: [33, 37], text: "你 能 听 见 我 吗 ？" },
+            { range: [50, 52], text: "不要回头。" },
+            { range: [66, 69], text: "4 0 4 _ N O T _ F O U N D" },
+            { range: [82, 85], text: "星 星 是 死 掉 的 像 素 点" },
+            { range: [95, 98], text: "我 想 念 太 阳" },
+        ];
+
+        const VoidClinic = () => {
+          const [currentPrescription, setCurrentPrescription] = React.useState("等待诊断...");
+          const [glitchActive, setGlitchActive] = React.useState(false);
+          const [worryText, setWorryText] = React.useState("");
+          const [isDestroying, setIsDestroying] = React.useState(false);
+          const [showEffects, setShowEffects] = React.useState(true);
+          const [capsuleEffect, setCapsuleEffect] = React.useState(null); 
+          const [capsuleMessage, setCapsuleMessage] = React.useState("");
+          const [meritCount, setMeritCount] = React.useState(0);
+          const [floatingTexts, setFloatingTexts] = React.useState([]);
+          const [frequency, setFrequency] = React.useState(50);
+          const [radioText, setRadioText] = React.useState("正在搜索信号...");
+          const [isBurning, setIsBurning] = React.useState(false);
+          const [museAwakened, setMuseAwakened] = React.useState(false);
+          const [bonsaiSeed, setBonsaiSeed] = React.useState(0); 
+          
+          // 新增状态：控制崩塌和结局
+          const [isEnding, setIsEnding] = React.useState(false); 
+          const [hasEnded, setHasEnded] = React.useState(false);
+
+          // Refs
+          const fishCanvasRef = React.useRef(null);
+          const fishArray = React.useRef([]);
+          const foodArray = React.useRef([]);
+          const fireCanvasRef = React.useRef(null);
+          const museCanvasRef = React.useRef(null);
+          const museStrokes = React.useRef([]); 
+          const currentStroke = React.useRef([]);
+          const bonsaiCanvasRef = React.useRef(null);
+          const singularityCanvasRef = React.useRef(null);
+
+          // Glitch Utils
+          const triggerGlitch = () => {
+            setGlitchActive(true);
+            setTimeout(() => setGlitchActive(false), 300);
+          };
+
+          // --- Handlers (M1-M5) ---
+          const dispensePrescription = () => { triggerGlitch(); const random = PRESCRIPTIONS[Math.floor(Math.random() * PRESCRIPTIONS.length)]; setCurrentPrescription(random); };
+          const handleDestroyWorry = () => { if (!worryText) return; setIsDestroying(true); triggerGlitch(); setTimeout(() => { setWorryText(""); setIsDestroying(false); }, 1500); };
+          const handleTakePill = (color) => { setCapsuleEffect(color); triggerGlitch(); let msg = ""; if (color === 'red') msg = ">> 警告：痛觉放大器已启动"; if (color === 'blue') msg = ">> 系统正在潜入深海模式..."; if (color === 'purple') msg = ">> 现实边界溶解中..."; setCapsuleMessage(msg); setTimeout(() => { setCapsuleEffect(null); setCapsuleMessage(""); }, 3000); };
+          const handleMeritClick = (e) => { const newMerit = meritCount + 1; setMeritCount(newMerit); const rect = e.target.getBoundingClientRect(); const id = Date.now(); setFloatingTexts(prev => [...prev, { id, x: rect.left + rect.width/2, y: rect.top, text: "+1 MERIT" }]); setTimeout(() => setFloatingTexts(prev => prev.filter(item => item.id !== id)), 800); };
+          const getMeritRank = () => { if (meritCount < 10) return "电子游魂"; if (meritCount < 30) return "初级信徒"; if (meritCount < 60) return "数据行者"; if (meritCount < 100) return "赛博活佛"; return "机械飞升"; };
+
+          // 新增 Handler：醒来
+          const handleWakeUp = () => {
+              setIsEnding(true); // 触发 CSS 动画
+              // 3.5秒动画结束后，彻底移除 UI
+              setTimeout(() => {
+                  setHasEnded(true);
+              }, 3500);
+          };
+
+          // --- Radio Logic (M5) ---
+          React.useEffect(() => {
+              const foundSignal = RADIO_SIGNALS.find(s => frequency >= s.range[0] && frequency <= s.range[1]);
+              if (foundSignal) { setRadioText(foundSignal.text); } 
+              else { const noise = Array(15).fill(0).map(() => String.fromCharCode(33 + Math.random() * 90)).join(''); setRadioText(noise.substring(0, Math.floor(Math.random() * 10) + 5)); }
+          }, [frequency]);
+
+          // --- Module 06: Aquarium Logic ---
+          React.useEffect(() => {
+              const canvas = fishCanvasRef.current;
+              if (!canvas) return;
+              const ctx = canvas.getContext('2d');
+              let animationId;
+              let bubbles = [];
+
+              const resize = () => { const parent = canvas.parentElement; if(parent) { canvas.width = parent.clientWidth; canvas.height = 300; } };
+              window.addEventListener('resize', resize);
+              resize();
+
+              class Fish {
+                  constructor() { this.x = Math.random() * canvas.width; this.y = Math.random() * canvas.height; this.vx = (Math.random() - 0.5) * 2; this.vy = (Math.random() - 0.5) * 1; this.angle = 0; this.speed = Math.random() * 1 + 0.5; this.color = `rgba(0, 255, 255, ${Math.random() * 0.5 + 0.3})`; }
+                  update(mouse) {
+                      let chasing = false;
+                      if (foodArray.current.length > 0) {
+                          const food = foodArray.current[0];
+                          const dx = food.x - this.x; const dy = food.y - this.y; const dist = Math.sqrt(dx * dx + dy * dy);
+                          if (dist < 200) { chasing = true; this.vx += (dx / dist) * 0.2; this.vy += (dy / dist) * 0.2; }
+                          if (dist < 10) { foodArray.current.shift(); }
+                      }
+                      if (!chasing) { this.vx += (Math.random() - 0.5) * 0.1; this.vy += (Math.random() - 0.5) * 0.1; }
+                      if (mouse.x) { const dx = mouse.x - this.x; const dy = mouse.y - this.y; const dist = Math.sqrt(dx * dx + dy * dy); if (dist < 100) { this.vx -= (dx / dist) * 0.5; this.vy -= (dy / dist) * 0.5; } }
+                      const vel = Math.sqrt(this.vx * this.vx + this.vy * this.vy); const maxSpeed = chasing ? 4 : 2;
+                      if (vel > maxSpeed) { this.vx = (this.vx / vel) * maxSpeed; this.vy = (this.vy / vel) * maxSpeed; }
+                      this.x += this.vx; this.y += this.vy;
+                      if (this.x < 0) this.x = canvas.width; if (this.x > canvas.width) this.x = 0; if (this.y < 0) this.y = canvas.height; if (this.y > canvas.height) this.y = 0;
+                      this.angle = Math.atan2(this.vy, this.vx);
+                  }
+                  draw(ctx) {
+                      ctx.save(); ctx.translate(this.x, this.y); ctx.rotate(this.angle);
+                      ctx.shadowBlur = 10; ctx.shadowColor = '#00ffff'; ctx.strokeStyle = this.color; ctx.lineWidth = 1.5;
+                      ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(-5, 5); ctx.lineTo(-5, -5); ctx.closePath(); ctx.stroke();
+                      ctx.beginPath(); ctx.moveTo(-5, 0); ctx.lineTo(-10 + Math.sin(Date.now() / 100) * 3, 0); ctx.stroke();
+                      ctx.restore();
+                  }
+              }
+
+              if(fishArray.current.length === 0) fishArray.current = Array(25).fill().map(() => new Fish());
+              let mouse = { x: null, y: null };
+              const handleMouseMove = (e) => { const rect = canvas.getBoundingClientRect(); mouse.x = e.clientX - rect.left; mouse.y = e.clientY - rect.top; };
+              const handleMouseLeave = () => { mouse = { x: null, y: null }; };
+              const handleClick = (e) => { const rect = canvas.getBoundingClientRect(); foodArray.current.push({ x: e.clientX - rect.left, y: e.clientY - rect.top }); };
+              canvas.addEventListener('mousemove', handleMouseMove); canvas.addEventListener('mouseleave', handleMouseLeave); canvas.addEventListener('click', handleClick);
+
+              const animate = () => {
+                  ctx.clearRect(0, 0, canvas.width, canvas.height);
+                  const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height); gradient.addColorStop(0, '#020617'); gradient.addColorStop(1, '#0f172a');
+                  ctx.fillStyle = gradient; ctx.fillRect(0, 0, canvas.width, canvas.height);
+                  if(Math.random() > 0.95) bubbles.push({ x: Math.random() * canvas.width, y: canvas.height + 10, speed: Math.random() * 1 + 0.5, size: Math.random() * 2 + 1 });
+                  ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+                  bubbles.forEach((b, index) => { b.y -= b.speed; ctx.beginPath(); ctx.arc(b.x, b.y, b.size, 0, Math.PI * 2); ctx.fill(); if(b.y < -10) bubbles.splice(index, 1); });
+                  foodArray.current.forEach(f => { ctx.shadowBlur = 15; ctx.shadowColor = '#ff0000'; ctx.fillStyle = '#ff0000'; ctx.fillRect(f.x - 2, f.y - 2, 4, 4); });
+                  fishArray.current.forEach(fish => { fish.update(mouse); fish.draw(ctx); });
+                  animationId = requestAnimationFrame(animate);
+              };
+              animate();
+              return () => { window.removeEventListener('resize', resize); canvas.removeEventListener('mousemove', handleMouseMove); canvas.removeEventListener('mouseleave', handleMouseLeave); canvas.removeEventListener('click', handleClick); cancelAnimationFrame(animationId); };
+          }, []);
+
+          // --- Module 07: Pale Fire Logic (Upgraded) ---
+          React.useEffect(() => {
+              const canvas = fireCanvasRef.current;
+              if(!canvas) return;
+              const ctx = canvas.getContext('2d');
+              let animationId;
+              let particles = [];
+              
+              const resize = () => { const parent = canvas.parentElement; if(parent) { canvas.width = parent.clientWidth; canvas.height = 300; } };
+              window.addEventListener('resize', resize);
+              resize();
+
+              class Particle {
+                  constructor(x, y) {
+                      this.x = x; this.y = y;
+                      this.vx = (Math.random() - 0.5) * 3; // 扩散更广
+                      this.vy = Math.random() * -5 - 2; // 火焰更高
+                      this.life = 100;
+                      this.maxLife = 100;
+                      this.size = Math.random() * 8 + 4; // 粒子更大
+                      this.baseColor = Math.random() > 0.5 ? [0, 255, 255] : [0, 100, 255]; // Cyan or Blue
+                  }
+                  update() {
+                      this.x += this.vx + (Math.random() - 0.5); // Add jitter
+                      this.y += this.vy; 
+                      this.life -= 1.5;
+                      this.size *= 0.96;
+                  }
+                  draw(ctx) {
+                      const alpha = this.life / this.maxLife;
+                      // 核心发白，边缘变蓝
+                      const r = this.baseColor[0] + (255 - this.baseColor[0]) * (alpha);
+                      const g = this.baseColor[1] + (255 - this.baseColor[1]) * (alpha);
+                      const b = this.baseColor[2] + (255 - this.baseColor[2]) * (alpha);
+                      
+                      ctx.globalAlpha = alpha;
+                      ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+                      ctx.beginPath(); ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2); ctx.fill();
+                      ctx.globalAlpha = 1;
+                  }
+              }
+
+              const animate = () => {
+                  ctx.globalCompositeOperation = 'source-over';
+                  ctx.fillStyle = 'rgba(5, 5, 5, 0.2)'; // 稍微慢一点的拖尾，增加厚重感
+                  ctx.fillRect(0, 0, canvas.width, canvas.height);
+                  ctx.globalCompositeOperation = 'lighter'; // Additive blending
+
+                  if (isBurning) {
+                      // 生成更多粒子
+                      for(let i=0; i<10; i++) {
+                          particles.push(new Particle(canvas.width / 2 + (Math.random()-0.5)*50, canvas.height - 10));
+                      }
+                  }
+
+                  particles.forEach((p, index) => {
+                      p.update();
+                      p.draw(ctx);
+                      if (p.life <= 0) particles.splice(index, 1);
+                  });
+                  animationId = requestAnimationFrame(animate);
+              };
+              animate();
+              return () => { window.removeEventListener('resize', resize); cancelAnimationFrame(animationId); };
+          }, [isBurning]);
+
+          // --- Module 08: Muse Painting Logic (Upgraded: Alive) ---
+          React.useEffect(() => {
+              const canvas = museCanvasRef.current;
+              if(!canvas) return;
+              const ctx = canvas.getContext('2d');
+              let animationId;
+              
+              const resize = () => { const parent = canvas.parentElement; if(parent) { canvas.width = parent.clientWidth; canvas.height = 300; } };
+              window.addEventListener('resize', resize);
+              resize();
+
+              let isDrawing = false;
+              let time = 0;
+
+              // Store strokes logic
+              // Stroke structure: { points: [{x,y}], color: string, width: number, velocity: {x,y}, center: {x,y} }
+              
+              const startDraw = (e) => {
+                  if (museAwakened) return; // 觉醒状态下不能画画
+                  isDrawing = true;
+                  const rect = canvas.getBoundingClientRect();
+                  const x = e.clientX - rect.left;
+                  const y = e.clientY - rect.top;
+                  
+                  currentStroke.current = [{x, y}];
+                  
+                  // Pick color
+                  const color = Math.random() > 0.5 ? '#ff00ff' : '#00ffff';
+                  const width = Math.random() * 5 + 2;
+                  
+                  // Save style for current stroke temporary visualization
+                  ctx.beginPath();
+                  ctx.moveTo(x, y);
+                  ctx.strokeStyle = color;
+                  ctx.lineWidth = width;
+                  ctx.lineCap = 'round';
+              };
+
+              const draw = (e) => {
+                  if (!isDrawing || museAwakened) return;
+                  const rect = canvas.getBoundingClientRect();
+                  const x = e.clientX - rect.left;
+                  const y = e.clientY - rect.top;
+                  
+                  currentStroke.current.push({x, y});
+                  
+                  ctx.lineTo(x, y);
+                  ctx.stroke();
+                  
+                  // Draw glitch squares occasionally
+                  if(Math.random() > 0.9) {
+                       ctx.fillStyle = ctx.strokeStyle;
+                       ctx.fillRect(x + (Math.random()-0.5)*10, y + (Math.random()-0.5)*10, Math.random()*5, Math.random()*5);
+                  }
+              };
+
+              const endDraw = () => {
+                  if (!isDrawing) return;
+                  isDrawing = false;
+                  if (currentStroke.current.length > 1) {
+                      // Calculate center for future animation
+                      let sumX = 0, sumY = 0;
+                      currentStroke.current.forEach(p => { sumX += p.x; sumY += p.y; });
+                      const centerX = sumX / currentStroke.current.length;
+                      const centerY = sumY / currentStroke.current.length;
+
+                      museStrokes.current.push({
+                          points: currentStroke.current.map(p => ({ x: p.x - centerX, y: p.y - centerY })), // Store relative to center
+                          color: ctx.strokeStyle,
+                          width: ctx.lineWidth,
+                          center: { x: centerX, y: centerY },
+                          velocity: { x: (Math.random() - 0.5) * 4, y: (Math.random() - 0.5) * 4 }
+                      });
+                  }
+                  currentStroke.current = [];
+              };
+
+              canvas.addEventListener('mousedown', startDraw);
+              canvas.addEventListener('mousemove', draw);
+              canvas.addEventListener('mouseup', endDraw);
+              canvas.addEventListener('mouseout', endDraw);
+
+              const animate = () => {
+                  time += 0.1;
+                  
+                  if (museAwakened) {
+                      // Alive Mode: Clear and redraw everything moving
+                      ctx.clearRect(0, 0, canvas.width, canvas.height);
+                      
+                      // Background effect
+                      ctx.fillStyle = 'rgba(34, 34, 34, 0.3)';
+                      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                      museStrokes.current.forEach(stroke => {
+                          // Update position
+                          stroke.center.x += stroke.velocity.x;
+                          stroke.center.y += stroke.velocity.y;
+
+                          // Bounce off walls
+                          if (stroke.center.x < 0 || stroke.center.x > canvas.width) stroke.velocity.x *= -1;
+                          if (stroke.center.y < 0 || stroke.center.y > canvas.height) stroke.velocity.y *= -1;
+
+                          // Draw stroke
+                          ctx.beginPath();
+                          ctx.strokeStyle = stroke.color;
+                          ctx.lineWidth = stroke.width;
+                          
+                          // Wiggle effect
+                          stroke.points.forEach((p, i) => {
+                              const wiggleX = Math.sin(time + i * 0.1) * 5;
+                              const wiggleY = Math.cos(time + i * 0.1) * 5;
+                              const px = stroke.center.x + p.x + wiggleX;
+                              const py = stroke.center.y + p.y + wiggleY;
+                              
+                              if (i === 0) ctx.moveTo(px, py);
+                              else ctx.lineTo(px, py);
+                          });
+                          ctx.stroke();
+                      });
+                  } else {
+                      // Drawing Mode: Do nothing (persistent), or maybe slight glitch
+                      // We don't clear rect here to allow trails, 
+                      // BUT since we are using React and re-renders might happen, 
+                      // usually we want to redraw history if we want persistence across re-renders. 
+                      // For now, let's just keep the "add to canvas" approach for static drawing.
+                      // To make it look "not disappearing", we just don't clearRect.
+                  }
+                  
+                  animationId = requestAnimationFrame(animate);
+              };
+              animate();
+
+              return () => { 
+                  window.removeEventListener('resize', resize); 
+                  canvas.removeEventListener('mousedown', startDraw);
+                  canvas.removeEventListener('mousemove', draw);
+                  canvas.removeEventListener('mouseup', endDraw);
+                  canvas.removeEventListener('mouseout', endDraw);
+                  cancelAnimationFrame(animationId); 
+              };
+          }, [museAwakened]);
+
+          // --- Module 09: Cyber Bonsai Logic ---
+          React.useEffect(() => {
+              const canvas = bonsaiCanvasRef.current;
+              if(!canvas) return;
+              const ctx = canvas.getContext('2d');
+              
+              const resize = () => { const parent = canvas.parentElement; if(parent) { canvas.width = parent.clientWidth; canvas.height = 300; } };
+              window.addEventListener('resize', resize);
+              resize();
+
+              const drawTree = (startX, startY, len, angle, branchWidth, depth) => {
+                  ctx.beginPath(); ctx.save();
+                  ctx.strokeStyle = `hsl(${120 + depth * 10}, 100%, 50%)`; // Green gradient
+                  ctx.lineWidth = branchWidth;
+                  ctx.translate(startX, startY); ctx.rotate(angle * Math.PI/180); ctx.moveTo(0, 0); ctx.lineTo(0, -len); ctx.stroke();
+                  
+                  if(depth < 8) { // Recursion limit
+                      if (depth > 5) {
+                          // Draw Leaves (Glitched Chars)
+                          ctx.fillStyle = Math.random() > 0.5 ? '#ff00ff' : '#00ffff';
+                          ctx.font = '12px monospace';
+                          const chars = "アイウエオカキクケコサシスセソ01";
+                          const char = chars[Math.floor(Math.random() * chars.length)];
+                          ctx.fillText(char, 0, -len);
+                      }
+                      // Recursive branches with randomness
+                      const subAngle = 20 + Math.random() * 20;
+                      drawTree(0, -len, len * 0.75, -subAngle, branchWidth * 0.7, depth + 1);
+                      drawTree(0, -len, len * 0.75, subAngle, branchWidth * 0.7, depth + 1);
+                  }
+                  ctx.restore();
+              };
+
+              const generateBonsai = () => {
+                  ctx.fillStyle = '#1a1a1a'; ctx.fillRect(0, 0, canvas.width, canvas.height); // Clear
+                  // Draw "Soil"
+                  ctx.fillStyle = '#333'; ctx.fillRect(0, canvas.height - 10, canvas.width, 10);
+                  // Draw Tree root
+                  drawTree(canvas.width / 2, canvas.height - 10, 60, 0, 8, 0);
+              };
+
+              generateBonsai(); // Initial draw based on "bonsaiSeed" triggering re-render/effect
+
+              return () => window.removeEventListener('resize', resize);
+          }, [bonsaiSeed]);
+
+          // --- Module 10: Singularity Horizon Logic ---
+          React.useEffect(() => {
+              const canvas = singularityCanvasRef.current; if(!canvas) return; const ctx = canvas.getContext('2d');
+              let animationId; let particles = [];
+              const resize = () => { const parent = canvas.parentElement; if(parent) { canvas.width = parent.clientWidth; canvas.height = 300; } };
+              window.addEventListener('resize', resize); resize();
+
+              class Star {
+                  constructor() {
+                      this.x = Math.random() * canvas.width; this.y = Math.random() * canvas.height;
+                      this.vx = (Math.random() - 0.5) * 0.2; this.vy = (Math.random() - 0.5) * 0.2;
+                      this.size = Math.random() * 1.5;
+                  }
+                  update(mouse, isSucking) {
+                      const centerX = mouse.x || canvas.width/2;
+                      const centerY = mouse.y || canvas.height/2;
+                      
+                      const dx = centerX - this.x;
+                      const dy = centerY - this.y;
+                      const dist = Math.sqrt(dx*dx + dy*dy);
+                      const angle = Math.atan2(dy, dx);
+                      
+                      if (isSucking) {
+                          // Collapse Mode
+                          this.vx += Math.cos(angle) * 2;
+                          this.vy += Math.sin(angle) * 2;
+                      } else {
+                          // Orbit/Swirl Mode
+                          const force = 500 / (dist * dist + 100);
+                          this.vx += Math.cos(angle) * force;
+                          this.vy += Math.sin(angle) * force;
+                          
+                          // Tangential velocity for swirl
+                          this.vx += -Math.sin(angle) * 0.1;
+                          this.vy += Math.cos(angle) * 0.1;
+                      }
+
+                      // Friction
+                      this.vx *= 0.95; this.vy *= 0.95;
+                      this.x += this.vx; this.y += this.vy;
+
+                      // Reset if too close to center (Event Horizon)
+                      if (dist < 10) {
+                           this.x = Math.random() * canvas.width; this.y = Math.random() * canvas.height;
+                           this.vx = (Math.random() - 0.5); this.vy = (Math.random() - 0.5);
+                      }
+                  }
+                  draw(ctx) {
+                      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(this.x, this.y, this.size, 0, Math.PI*2); ctx.fill();
+                  }
+              }
+
+              // Init stars
+              for(let i=0; i<800; i++) particles.push(new Star());
+
+              let mouse = { x: null, y: null };
+              let isMouseDown = false;
+              canvas.addEventListener('mousemove', e => { const r = canvas.getBoundingClientRect(); mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top; });
+              canvas.addEventListener('mouseleave', () => { mouse = { x: null, y: null }; });
+              canvas.addEventListener('mousedown', () => isMouseDown = true);
+              canvas.addEventListener('mouseup', () => isMouseDown = false);
+              canvas.addEventListener('touchstart', () => isMouseDown = true);
+              canvas.addEventListener('touchend', () => isMouseDown = false);
+
+              const animate = () => {
+                  // Trails
+                  ctx.fillStyle = isMouseDown ? 'rgba(0,0,0,0.1)' : 'rgba(0,0,0,0.3)';
+                  ctx.fillRect(0, 0, canvas.width, canvas.height);
+                  
+                  // Draw Event Horizon (Black Hole)
+                  const centerX = mouse.x || canvas.width/2;
+                  const centerY = mouse.y || canvas.height/2;
+                  ctx.beginPath(); ctx.arc(centerX, centerY, 15, 0, Math.PI*2); ctx.fillStyle = '#000'; ctx.fill();
+                  ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.stroke();
+
+                  particles.forEach(p => { p.update(mouse, isMouseDown); p.draw(ctx); });
+                  animationId = requestAnimationFrame(animate);
+              };
+              animate();
+              return () => { window.removeEventListener('resize', resize); cancelAnimationFrame(animationId); };
+          }, []);
+
+          // 如果已经结束，直接渲染结局画面（类似于蓝屏死机/黑屏）
+          if (hasEnded) {
+              return (
+                  <div className="dream-end-screen">
+                      <div>
+                          <p>SERVER DISCONNECTED.</p>
+                          <br/>
+                          <p>Simulation "VOID_CLINIC" has been terminated.</p>
+                          <p>Reason: User Request.</p>
+                          <br/>
+                          <p className="animate-pulse">_</p>
+                      </div>
+                  </div>
+              );
+          }
+
+          return (
+            <div className={`min-h-screen w-full relative selection:bg-pink-500 selection:text-white transition-colors duration-500 pb-20 ${isEnding ? 'collapsing' : ''}`}>
+              {showEffects && (
+                <React.Fragment>
+                  <div className="scanlines"></div><div className="flicker-overlay"></div>
+                  <div className={`capsule-overlay effect-red ${capsuleEffect === 'red' ? 'opacity-100' : 'opacity-0'}`}></div>
+                  <div className={`capsule-overlay effect-blue ${capsuleEffect === 'blue' ? 'opacity-100' : 'opacity-0'}`}></div>
+                  <div className={`capsule-overlay effect-purple ${capsuleEffect === 'purple' ? 'opacity-100' : 'opacity-0'}`}></div>
+                </React.Fragment>
+              )}
+              {floatingTexts.map(item => ( <div key={item.id} className="merit-float" style={{ left: item.x - 30, top: item.y - 20 }}>{item.text}</div> ))}
+
+              <header className="fixed top-0 w-full p-4 flex justify-between items-center z-40 border-b border-gray-600 bg-[#383838]/90 backdrop-blur-sm shadow-lg">
+                <div className="flex items-center gap-2">
+                  <HeartCrack className="text-pink-600 animate-pulse" size={24} />
+                  <h1 className="text-xl md:text-2xl font-bold tracking-widest text-gray-200 glitch-text" data-text="VOID CLINIC">VOID CLINIC</h1>
+                </div>
+                <div className="flex items-center gap-4 text-xs md:text-sm font-mono text-pink-500">
+                  <span className="hidden md:inline">SYSTEM: {showEffects ? 'UNSTABLE' : 'STABLE'}</span>
+                  <Activity size={16} className={showEffects ? "animate-bounce" : ""} />
+                  <button onClick={() => setShowEffects(!showEffects)} className="hover:text-cyan-400 transition-colors focus:outline-none">{showEffects ? <Eye size={18} /> : <EyeOff size={18} />}</button>
+                </div>
+              </header>
+
+              <main className="pt-24 pb-12 px-4 container mx-auto max-w-2xl relative z-10 flex flex-col gap-12">
+                <section className={`border-goth p-6 md:p-8 relative overflow-hidden transition-all duration-100 ${glitchActive ? 'translate-x-1 -translate-y-1' : ''}`}>
+                  <div className="absolute top-0 left-0 w-4 h-4 border-t-2 border-l-2 border-pink-600"></div><div className="absolute top-0 right-0 w-4 h-4 border-t-2 border-r-2 border-pink-600"></div><div className="absolute bottom-0 left-0 w-4 h-4 border-b-2 border-l-2 border-pink-600"></div><div className="absolute bottom-0 right-0 w-4 h-4 border-b-2 border-r-2 border-pink-600"></div>
+                  <div className="text-center space-y-4">
+                    <Ghost className="mx-auto text-cyan-400 opacity-80" size={48} />
+                    <p className="text-sm md:text-base leading-loose text-gray-300 font-mono">欢迎来到虚空诊疗所。<br/>这里没有医生，只有代码产生的安慰剂。<br/>{showEffects ? (<span>请在就诊前卸载你的 <span className="line-through decoration-pink-600 decoration-2">理智</span>。</span>) : "视觉稳定模式已开启。"}</p>
+                  </div>
+                </section>
+
+                <section className="space-y-4"><div className="flex items-center gap-2 text-pink-500 mb-2"><Terminal size={16} /><h2 className="text-lg font-bold">MODULE 01: 精神处方</h2></div><div className="border border-gray-500 bg-black/20 p-6 min-h-[120px] flex items-center justify-center relative group"><div className="absolute inset-0 bg-pink-500/5 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none"></div><p className={`text-lg md:text-xl text-center font-mono ${glitchActive ? 'glitch-text text-pink-400' : 'text-cyan-100'}`} data-text={currentPrescription}>{currentPrescription}</p></div><button onClick={dispensePrescription} className="w-full py-3 bg-[#2d2d2d] border border-pink-600 text-pink-500 hover:bg-pink-600 hover:text-black transition-all duration-300 font-mono uppercase tracking-widest flex items-center justify-center gap-2 group active:scale-95 shadow-[4px_4px_0px_#000]"><Zap size={16} className={`group-hover:rotate-12 transition-transform ${glitchActive ? 'opacity-0' : 'opacity-100'}`} />{glitchActive ? 'DISPENSING...' : '获取诊断 / GET DIAGNOSIS'}</button></section>
+
+                <section className="space-y-4"><div className="flex items-center gap-2 text-cyan-500 mb-2"><X size={16} /><h2 className="text-lg font-bold">MODULE 02: 情绪粉碎机</h2></div><div className="relative"><textarea value={worryText} onChange={(e) => setWorryText(e.target.value)} placeholder="在这里输入那些让你感到破碎的事情..." className={`w-full h-32 bg-[#2d2d2d] border border-gray-500 p-4 text-gray-300 focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 font-mono text-sm resize-none transition-all ${isDestroying ? 'destroy-anim pointer-events-none' : ''}`} /><div className="absolute bottom-2 right-2 text-[10px] text-gray-400">INPUT_STREAM_Active</div></div><button onClick={handleDestroyWorry} disabled={!worryText || isDestroying} className={`w-full py-3 border border-gray-500 text-gray-400 font-mono uppercase tracking-widest transition-all duration-300 ${(!worryText || isDestroying) ? 'opacity-50 cursor-not-allowed' : 'hover:border-red-500 hover:text-red-500 hover:shadow-[0_0_15px_rgba(255,0,0,0.3)] bg-[#2d2d2d] active:scale-95'}`}>{isDestroying ? 'DELETING SYSTEM32...' : '永久销毁 / DESTROY FOREVER'}</button></section>
+
+                <section className="space-y-4"><div className="flex items-center gap-2 text-purple-400 mb-2"><Pill size={16} /><h2 className="text-lg font-bold">MODULE 03: 记忆胶囊</h2></div><div className="border border-gray-500 bg-black/20 p-6"><p className="text-xs text-gray-300 font-mono mb-4 text-center">选择你的安慰剂 (副作用未知)</p><div className="grid grid-cols-3 gap-4"><button onClick={() => handleTakePill('red')} className="pill-btn py-4 border border-red-900 bg-red-900/10 text-red-500 hover:bg-red-900/30 hover:border-red-500 flex flex-col items-center gap-2 rounded-sm active:scale-95"><div className="w-8 h-4 rounded-full bg-red-600 shadow-[0_0_10px_rgba(220,38,38,0.5)]"></div><span className="text-xs">狂躁</span></button><button onClick={() => handleTakePill('blue')} className="pill-btn py-4 border border-blue-900 bg-blue-900/10 text-blue-500 hover:bg-blue-900/30 hover:border-blue-500 flex flex-col items-center gap-2 rounded-sm active:scale-95"><div className="w-8 h-4 rounded-full bg-blue-600 shadow-[0_0_10px_rgba(37,99,235,0.5)]"></div><span className="text-xs">深海</span></button><button onClick={() => handleTakePill('purple')} className="pill-btn py-4 border border-purple-900 bg-purple-900/10 text-purple-500 hover:bg-purple-900/30 hover:border-purple-500 flex flex-col items-center gap-2 rounded-sm active:scale-95"><div className="w-8 h-4 rounded-full bg-purple-600 shadow-[0_0_10px_rgba(147,51,234,0.5)]"></div><span className="text-xs">致幻</span></button></div>{capsuleMessage && (<div className="mt-4 text-center font-mono text-xs animate-pulse text-gray-200 bg-black/50 p-2 border border-gray-700">{capsuleMessage}</div>)}</div></section>
+
+                <section className="space-y-4"><div className="flex items-center gap-2 text-yellow-400 mb-2"><Sparkles size={16} /><h2 className="text-lg font-bold">MODULE 04: 电子功德</h2></div><div className="border border-gray-500 bg-black/20 p-6 flex flex-col items-center gap-4"><div className="text-center font-mono"><div className="text-xs text-gray-400 mb-1">当前境界</div><div className="text-xl text-yellow-400 font-bold tracking-widest">{getMeritRank()}</div><div className="text-xs text-gray-500 mt-2">已积累功德: {meritCount} BITS</div></div><div className="w-full h-2 bg-gray-700 rounded-full overflow-hidden"><div className="h-full bg-yellow-400 transition-all duration-300" style={{ width: `${(meritCount % 100)}%` }}></div></div><button onClick={handleMeritClick} className="mt-2 relative w-24 h-24 rounded-full border-4 border-gray-600 bg-[#2d2d2d] hover:border-yellow-400 hover:shadow-[0_0_20px_rgba(250,204,21,0.4)] transition-all duration-200 active:scale-90 flex items-center justify-center group"><span className="font-mono text-2xl text-gray-400 group-hover:text-yellow-400 font-bold">敲</span></button><p className="text-[10px] text-gray-500 font-mono">>> 每次敲击可净化 1KB 灵魂数据</p></div></section>
+
+                <section className="space-y-4"><div className="flex items-center gap-2 text-[#39ff14] mb-2"><Radio size={16} /><h2 className="text-lg font-bold">MODULE 05: 虚空电台</h2></div><div className="border border-gray-500 bg-black/30 p-6 relative overflow-hidden"><div className="w-full bg-[#111] border border-gray-700 p-4 mb-4 font-mono text-center min-h-[60px] flex items-center justify-center relative shadow-[inset_0_0_10px_rgba(0,0,0,1)]"><div className="absolute inset-0 bg-[#39ff14]/5 pointer-events-none"></div><span className={`text-[#39ff14] text-lg tracking-widest ${Math.random() > 0.7 ? 'glitch-text' : ''}`} data-text={radioText}>{radioText}</span></div><div className="flex justify-between items-end h-8 mb-4 px-2 opacity-70">{[...Array(20)].map((_, i) => (<div key={i} className="w-1 bg-gray-800 rounded-sm overflow-hidden h-full flex items-end"><div className="w-full bg-[#39ff14] transition-all duration-100" style={{ height: `${Math.random() * (frequency % 10 === 0 ? 100 : 30)}%`, opacity: frequency % 10 === 0 ? 1 : 0.3 }}></div></div>))}</div><div className="relative pt-2"><input type="range" min="0" max="100" value={frequency} onChange={(e) => setFrequency(Number(e.target.value))} className="w-full"/><div className="flex justify-between text-[10px] font-mono text-gray-500 mt-2"><span>00.0 MHz</span><span>{frequency.toFixed(1)} MHz</span><span>100.0 MHz</span></div></div></div></section>
+
+                <section className="space-y-4"><div className="flex items-center gap-2 text-blue-400 mb-2"><FishIcon size={16} /><h2 className="text-lg font-bold">MODULE 06: 深渊水族馆</h2></div><div className="relative border border-gray-500 overflow-hidden shadow-[0_0_15px_rgba(0,255,255,0.1)]"><canvas ref={fishCanvasRef} className="module-canvas aquarium-bg"></canvas><div className="absolute top-2 left-2 text-[10px] text-blue-300 font-mono opacity-60 pointer-events-none"><p>>> 模拟深度: 10,994m</p><p>>> 点击投放数据诱饵</p></div><div className="absolute inset-0 pointer-events-none bg-[url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0IiBoZWlnaHQ9IjQiPgo8cmVjdCB3aWR0aD0iNCIgaGVpZ2h0PSI0IiBmaWxsPSIjMDAwMDAwIiBmaWxsLW9wYWNpdHk9IjAuMSIvPgo8L3N2Zz4=')] opacity-50"></div></div></section>
+
+                <section className="space-y-4"><div className="flex items-center gap-2 text-cyan-300 mb-2"><Flame size={16} /><h2 className="text-lg font-bold">MODULE 07: 苍白之火</h2></div><div className="relative border border-gray-500 overflow-hidden"><canvas ref={fireCanvasRef} className="module-canvas fire-bg"></canvas><div className="absolute bottom-4 left-0 w-full flex justify-center z-10"><button onMouseDown={() => setIsBurning(true)} onMouseUp={() => setIsBurning(false)} onMouseLeave={() => setIsBurning(false)} onTouchStart={() => setIsBurning(true)} onTouchEnd={() => setIsBurning(false)} className="fire-btn px-8 py-4 border-2 border-cyan-500 text-cyan-500 font-mono tracking-widest uppercase bg-black/50 hover:bg-cyan-900/30 transition-all select-none">HOLD TO BURN</button></div><div className="absolute top-2 right-2 text-[10px] text-cyan-700 font-mono">>> 正在焚化记忆碎片...</div></div></section>
+
+                <section className="space-y-4"><div className="flex items-center gap-2 text-pink-400 mb-2"><Brush size={16} /><h2 className="text-lg font-bold">MODULE 08: 缪斯残响</h2></div><div className="relative border border-gray-500 overflow-hidden"><canvas ref={museCanvasRef} className="module-canvas muse-bg"></canvas><div className="absolute top-2 left-2 text-[10px] text-pink-600 font-mono pointer-events-none z-10"><p>>> 状态: {museAwakened ? "已觉醒 (RUN_AWAY)" : "记录中..."}</p>{!museAwakened && <p>>> 随意绘制，然后赋予生命</p>}</div><div className="absolute bottom-4 right-4 z-10"><button onClick={() => setMuseAwakened(!museAwakened)} className={`px-4 py-2 font-mono text-sm border transition-all duration-300 ${museAwakened ? 'bg-pink-600 text-black border-pink-600 animate-pulse' : 'bg-transparent text-pink-500 border-pink-500 hover:bg-pink-500/20'}`}>{museAwakened ? "CALM DOWN / 镇静" : "AWAKEN / 注入灵魂"}</button></div></div></section>
+
+                {/* NEW MODULE 09: CYBER BONSAI */}
+                <section className="space-y-4">
+                    <div className="flex items-center gap-2 text-[#39ff14] mb-2"><Leaf size={16} /><h2 className="text-lg font-bold">MODULE 09: 赛博盆栽</h2></div>
+                    <div className="relative border border-gray-500 overflow-hidden">
+                        <canvas ref={bonsaiCanvasRef} className="module-canvas bonsai-bg"></canvas>
+                        <div className="absolute bottom-4 left-0 w-full flex justify-center z-10">
+                            <button onClick={() => setBonsaiSeed(Math.random())} className="px-6 py-2 border border-[#39ff14] text-[#39ff14] font-mono uppercase bg-black/50 hover:bg-[#39ff14]/20 transition-all active:scale-95">MUTATE / 变异</button>
+                        </div>
+                        <div className="absolute top-2 right-2 text-[10px] text-[#39ff14] opacity-50 font-mono">>> 人工合成生命体 V3.0</div>
+                    </div>
+                </section>
+
+                {/* NEW MODULE 10: SINGULARITY HORIZON */}
+                <section className="space-y-4">
+                    <div className="flex items-center gap-2 text-white mb-2"><Orbit size={16} /><h2 className="text-lg font-bold">MODULE 10: 奇点视界</h2></div>
+                    <div className="relative border border-gray-500 overflow-hidden shadow-[inset_0_0_50px_#000]">
+                        <canvas ref={singularityCanvasRef} className="module-canvas singularity-bg"></canvas>
+                        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 pointer-events-none text-white opacity-20 font-mono text-xs text-center z-20">
+                            HOLD TO COLLAPSE<br/>RELEASE TO BANG
+                        </div>
+                         <div className="absolute bottom-2 left-2 text-[10px] text-gray-500 font-mono pointer-events-none">>> 警告：检测到时空曲率异常</div>
+                    </div>
+                </section>
+
+                {/* FINAL MODULE 11: 醒来 */}
+                <section className="space-y-4 opacity-50 hover:opacity-100 transition-opacity duration-1000">
+                    <div className="flex items-center gap-2 text-red-800 mb-2"><DoorOpen size={16} /><h2 className="text-lg font-bold">MODULE 11: 醒来</h2></div>
+                    <div className="border border-red-900/30 bg-black/80 p-8 flex flex-col items-center gap-6 text-center relative overflow-hidden group">
+                        <div className="absolute inset-0 bg-red-900/5 opacity-0 group-hover:opacity-20 transition-opacity pointer-events-none"></div>
+                        <p className="text-[10px] text-red-900 font-mono tracking-widest uppercase">警告：这将永久终止当前的模拟进程</p>
+                        <button 
+                            onClick={handleWakeUp}
+                            className="px-8 py-4 bg-transparent border border-red-900/50 text-red-900 font-mono text-xl tracking-[0.5em] hover:bg-red-950 hover:text-red-600 hover:border-red-600 transition-all duration-500 active:scale-95 group-hover:animate-pulse"
+                        >
+                            WAKE UP
+                        </button>
+                    </div>
+                </section>
+
+                {/* ... existing code (bottom decorative images) ... */}
+                <div className="grid grid-cols-2 gap-4 opacity-70">
+                  <div className="aspect-video bg-[#2d2d2d] border border-gray-500 flex items-center justify-center overflow-hidden relative group">
+                      <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1550684848-fac1c5b4e853?q=80&w=500&auto=format&fit=crop')] bg-cover bg-center grayscale contrast-125 hover:grayscale-0 transition-all duration-700 mix-blend-overlay"></div>
+                      <span className="relative z-10 text-xs bg-black text-white px-2 py-1">NO SIGNAL</span>
+                  </div>
+                  <div className="aspect-video bg-[#2d2d2d] border border-gray-500 flex items-center justify-center overflow-hidden relative group">
+                      <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=500&auto=format&fit=crop')] bg-cover bg-center hue-rotate-90 hover:hue-rotate-0 transition-all duration-700 opacity-60"></div>
+                      <span className="relative z-10 text-xs bg-black text-white px-2 py-1">ERROR 404</span>
+                  </div>
+                </div>
+
+              </main>
+
+              {/* ... existing code (footer) ... */}
+              <footer className="fixed bottom-0 w-full bg-[#222] border-t border-gray-600 py-2 overflow-hidden z-40">
+                <div className="whitespace-nowrap animate-[scroll_20s_linear_infinite] text-xs font-mono text-gray-500 flex gap-8">
+                  <span>⚠️ SYSTEM ALERT: REALITY IS COMPROMISED</span>
+                  <span>+++ 不要相信屏幕里的人 +++</span>
+                  <span>LOADING... 99%</span>
+                  <span>ERROR: HAPPINESS NOT FOUND</span>
+                  <span>+++ 这是一个避难所 +++</span>
+                </div>
+              </footer>
+            </div>
+          );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<VoidClinic />);
+    </script>
+</body>
+</html>
